@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Blind Puppy AI: Sensory &amp; Reinforcement Learning Lab</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- TOP HEADER & SIMULATION CONTROLS -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">🐶</div>
+        <div class="brand-text">
+          <h1>Blind Puppy AI <span class="badge-sub">Sensory &amp; RL Lab</span></h1>
+          <p class="subtitle">Draw obstacles on Reality &bull; Watch Q-Learning + Spatial Memory build a mental world from scratch</p>
+        </div>
+      </div>
+
+      <div class="sim-controls" role="group" aria-label="Simulation playback controls">
+        <button id="btnPlayPause" class="btn btn-primary" title="Play or Pause Simulation (Space)">
+          <span id="playPauseIcon">⏸</span>
+          <span id="playPauseLabel">Pause</span>
+        </button>
+        <button id="btnStep" class="btn btn-secondary" title="Advance exactly one RL decision step">
+          <span>⏭</span> Step Once
+        </button>
+
+        <div class="speed-control" title="Simulation training speed">
+          <label for="speedSlider" class="speed-label">
+            Speed: <strong id="speedValueLabel">1x</strong>
+          </label>
+          <input
+            type="range"
+            id="speedSlider"
+            min="0"
+            max="4"
+            step="1"
+            value="0"
+            aria-label="Simulation Speed"
+          />
+          <div class="speed-ticks" aria-hidden="true">
+            <span>1x</span><span>2x</span><span>5x</span><span>10x</span><span class="warp-tick">MAX</span>
+          </div>
+        </div>
+
+        <button id="btnToggleTuning" class="btn btn-ghost" aria-expanded="false" title="Toggle Q-Learning Hyperparameters Drawer">
+          🎛️ AI Tuning
+        </button>
+
+        <button id="btnAudioToggle" class="btn btn-ghost" title="Toggle Procedural Web Audio SFX">
+          <span id="audioIcon">🔊</span>
+          <span id="audioLabel">SFX On</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- COLLAPSIBLE AI LAB TUNING DRAWER -->
+    <section id="tuningDrawer" class="tuning-drawer hidden" aria-label="Q-Learning Hyperparameter Controls">
+      <div class="tuning-grid">
+        <div class="tuning-item">
+          <label for="sliderAlpha">Learning Rate (&alpha;): <strong id="valAlpha">0.35</strong></label>
+          <input type="range" id="sliderAlpha" min="0.05" max="0.90" step="0.05" value="0.35" />
+        </div>
+        <div class="tuning-item">
+          <label for="sliderGamma">Future Discount (&gamma;): <strong id="valGamma">0.96</strong></label>
+          <input type="range" id="sliderGamma" min="0.50" max="0.99" step="0.01" value="0.96" />
+        </div>
+        <div class="tuning-item">
+          <label for="sliderEpsilon">
+            Exploration (&epsilon;): <strong id="valEpsilon">0.90</strong>
+            <span class="inline-check">
+              <input type="checkbox" id="chkAutoDecay" checked />
+              <span>Auto-decay</span>
+            </span>
+          </label>
+          <input type="range" id="sliderEpsilon" min="0.02" max="0.95" step="0.01" value="0.90" />
+        </div>
+        <div class="tuning-item">
+          <label for="sliderScent">Nose Scent Hint: <strong id="valScent">0.28</strong></label>
+          <input type="range" id="sliderScent" min="0.00" max="0.80" step="0.02" value="0.28" />
+        </div>
+        <div class="tuning-actions">
+          <button id="btnResetParams" class="btn btn-xs btn-secondary">Reset Defaults</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- LIVE TELEMETRY HUD STRIP -->
+    <section class="telemetry-bar" aria-label="Live Machine Learning Telemetry">
+      <div class="stat-card">
+        <span class="stat-label">Episode / Attempts</span>
+        <div class="stat-row">
+          <strong id="statEpisode" class="stat-value">1</strong>
+          <span id="statStreakBadge" class="mini-pill">Streak: 0/3</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Wall Boops</span>
+        <div class="stat-row">
+          <strong id="statBoops" class="stat-value accent-orange">0</strong>
+          <span class="stat-sub">tactile hits</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Holes Discovered</span>
+        <div class="stat-row">
+          <strong id="statHoles" class="stat-value accent-purple">0</strong>
+          <span id="statTotalHoles" class="stat-sub">/ 0 mapped</span>
+        </div>
+      </div>
+
+      <div class="stat-card">
+        <span class="stat-label">Best Steps to Goal</span>
+        <div class="stat-row">
+          <strong id="statBestSteps" class="stat-value accent-gold">&mdash;</strong>
+          <span id="statCurrentSteps" class="stat-sub">cur: 0</span>
+        </div>
+      </div>
+
+      <div class="stat-card stat-card-wide">
+        <div class="confidence-header">
+          <span class="stat-label">AI Brainpower / Confidence</span>
+          <div class="confidence-badges">
+            <span id="zoomiesBadge" class="zoomies-pill hidden">⭐ ZOOMIES MODE!</span>
+            <strong id="statConfidenceText" class="confidence-pct">0%</strong>
+          </div>
+        </div>
+        <div class="progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="confidenceBarTrack">
+          <div id="confidenceFill" class="progress-fill" style="width: 0%"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- MAIN DUAL SPLIT-SCREEN STAGE -->
+    <main class="stage-grid">
+      <!-- LEFT PANEL: REALITY -->
+      <section class="canvas-panel panel-reality">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="panel-dot dot-reality"></span>
+            <h2>REALITY <span class="panel-tag">(Your Map &bull; Draw Here)</span></h2>
+          </div>
+          <div class="panel-hint">
+            <span id="activeToolIndicator" class="tool-pill">🧱 Painting: Wall Brush</span>
+          </div>
+        </div>
+
+        <div class="canvas-wrap" id="realityWrap">
+          <canvas id="realityCanvas" width="600" height="600"></canvas>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: PUPPY'S BRAIN -->
+      <section class="canvas-panel panel-brain">
+        <div class="panel-header">
+          <div class="panel-title-group">
+            <span class="panel-dot dot-brain"></span>
+            <h2>PUPPY'S BRAIN <span class="panel-tag">(Mental Map &amp; Q-Policy)</span></h2>
+          </div>
+          <div class="panel-actions">
+            <button id="btnBark" class="btn btn-xs btn-cyan" title="Emit Bark Sonar Pulse (3-tile wall echo)">
+              📡 Trigger Bark
+            </button>
+            <button id="btnToggleHeatmap" class="btn btn-xs btn-brain-toggle" aria-pressed="false" title="Overlay Q-Table directional arrows &amp; confidence weights">
+              🧠 Show AI Brain Weights
+            </button>
+          </div>
+        </div>
+
+        <div class="canvas-wrap brain-wrap" id="brainWrap">
+          <canvas id="brainCanvas" width="600" height="600"></canvas>
+
+          <!-- CLICK-TO-INSPECT TILE POPOVER ON RIGHT CANVAS -->
+          <div id="tileInspector" class="tile-inspector" aria-live="polite">
+            <div class="inspector-head">
+              <span id="inspCoords">Click any Brain tile to inspect Q(s,a)</span>
+              <button id="btnCloseInspector" class="insp-close hidden" title="Clear selection">&times;</button>
+            </div>
+            <div id="inspDetails" class="inspector-body hidden">
+              <div class="insp-meta">
+                <span id="inspMemoryBadge" class="insp-badge">Unknown Fog</span>
+                <span id="inspVisits" class="insp-visits">Visits: 0</span>
+              </div>
+              <div class="insp-qgrid">
+                <span id="qUp" class="q-chip">&uarr; 0.0</span>
+                <span id="qLeft" class="q-chip">&larr; 0.0</span>
+                <span id="qRight" class="q-chip">&rarr; 0.0</span>
+                <span id="qDown" class="q-chip">&darr; 0.0</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- BOTTOM DOCK: MAP EDITOR TOOLS, PRESETS & CHAOS LAB -->
+    <footer class="bottom-dock">
+      <!-- DRAWING TOOLBAR -->
+      <div class="dock-group">
+        <span class="dock-label">Map Editor</span>
+        <div class="tool-buttons" role="radiogroup" aria-label="Map drawing tools">
+          <button class="tool-btn active" data-tool="wall" title="Draw solid brick walls">
+            🧱 <span>Wall Brush</span>
+          </button>
+          <button class="tool-btn" data-tool="hole" title="Draw swirling pitfall hazards">
+            🕳️ <span>Hole Brush</span>
+          </button>
+          <button class="tool-btn" data-tool="erase" title="Erase back to safe grass floor">
+            🧽 <span>Eraser</span>
+          </button>
+          <button class="tool-btn" data-tool="start" title="Move puppy's doghouse spawn">
+            🏠 <span>Move Start</span>
+          </button>
+          <button class="tool-btn" data-tool="goal" title="Move golden bone treat">
+            🦴 <span>Move Treat</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- PRESETS & QUICK ACTIONS -->
+      <div class="dock-group">
+        <span class="dock-label">Courses</span>
+        <div class="action-buttons">
+          <button id="btnPresetGauntlet" class="btn btn-dock" title="Load pre-built Gauntlet obstacle course">
+            🏆 Preset: Gauntlet
+          </button>
+          <button id="btnRandomMaze" class="btn btn-dock" title="Generate a solvable random obstacle &amp; pitfall course">
+            🎲 Random Maze
+          </button>
+          <button id="btnClearMap" class="btn btn-dock" title="Clear all walls and holes">
+            🧹 Clear Map
+          </button>
+        </div>
+      </div>
+
+      <!-- PLAYER CHAOS BUTTONS -->
+      <div class="dock-group dock-chaos">
+        <span class="dock-label">Chaos Lab</span>
+        <div class="action-buttons">
+          <button id="btnSquirrel" class="btn btn-chaos btn-squirrel" title="Spawn a frantic squirrel for 5s to distract the puppy!">
+            🐿️ Drop a Squirrel
+          </button>
+          <button id="btnEarthquake" class="btn btn-chaos btn-quake" title="Randomly shift 3 walls mid-run to test dynamic re-learning!">
+            🌪️ Earthquake
+          </button>
+          <button id="btnWipeMemory" class="btn btn-chaos btn-wipe" title="Reset Q-Table &amp; Mental Map to zero while keeping current map">
+            🧠 Wipe Memory
+          </button>
+        </div>
+      </div>
+    </footer>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
+
